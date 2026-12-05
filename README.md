@@ -296,7 +296,8 @@ resources that accept only `static`.
 
 All gates are Vercel-internal and build on the resource token gates above:
 
-1. `credentialTypes` in the integration's admin settings, for example:
+1. `resourceCredentialTypes` on the integration (its Marketplace OIDC page in
+   admin), for example:
 
    ```json
    {
@@ -312,6 +313,85 @@ All gates are Vercel-internal and build on the resource token gates above:
    `marketplace-resource-token-new-create-team` for the team.
 3. Changing them needs `supportsSecretsRotationRequest` and
    `marketplace-resource-token-migration-team` for the team.
+
+### Getting started snippets and guides per credential type
+
+A resource that uses OIDC tokens shouldn't be told to copy `TOP_SECRET` into
+its environment. Each Quickstart snippet and each framework guide on a product
+can be limited with **Show For** to the resources whose credential types match:
+
+| Show For | `credentialTypes` set |
+| --- | --- |
+| OIDC tokens only | `["oidc"]` |
+| OIDC tokens and long-lived secrets | `["static", "oidc"]` |
+| Long-lived secrets only | `["static"]` |
+
+All three are checked by default, which leaves `credentialTypes` off the item
+so it shows for every resource. Otherwise the item stores the checked sets, for
+example `"credentialTypes": [["oidc"], ["static", "oidc"]]` on an entry of the
+product's `snippets` or `guides`, and shows only for a resource whose credential
+types equal one of them.
+
+A resource's credential types are its own `credentialTypes`, else the
+integration's default, else `["static", "oidc"]`. Vercel drops `oidc` when it
+can't mint resource tokens for the resource: minting has to be on for the
+integration and the team. So a `["static", "oidc"]` resource on a team without
+minting counts as long-lived secrets only. Each kind of resource can show up to
+8 snippets. This is product configuration, so it lives in the Integrations
+Console, not in this server.
+
+To try it, open the product in the
+[Integrations Console](https://vercel.com/dashboard/integrations/console) and
+add these under **Snippets**:
+
+1. **Name** `Node.js`, **Language** `ts`, **Show For** *OIDC tokens only* and
+   *OIDC tokens and long-lived secrets*. Replace `<alias>` with the product's
+   integration token alias (Integrations Console → product → **Integration
+   Token Aliases**), or with a resource ID, and `<host>` with this deployment's
+   host:
+
+   ```ts
+   import { getIntegrationToken } from "@vercel/integrations";
+
+   const token = await getIntegrationToken("<alias>");
+   const res = await fetch("https://<host>/oidc/resource-token", {
+     method: "POST",
+     headers: { Authorization: `Bearer ${token}` },
+   });
+   ```
+
+2. **Name** `Node.js`, **Language** `ts`, **Show For** *Long-lived secrets
+   only*:
+
+   ```ts
+   const secret = {{process.env.TOP_SECRET}};
+   ```
+
+3. **Name** `Migrate`, **Language** `md`, **Show For** *OIDC tokens and
+   long-lived secrets*:
+
+   ```md
+   Switch your app to OIDC tokens. Then rotate this resource's secrets and
+   choose Change to OIDC tokens to retire TOP_SECRET.
+   ```
+
+Then, with the [prerequisites](#prerequisites) in place:
+
+1. Create a resource with `["oidc"]`. Its **Getting Started** tab shows the
+   first snippet.
+2. Create a resource with `["static", "oidc"]`. With the default above, a
+   resource without its own credential types counts. It shows the first and
+   third snippets.
+3. Create a resource with `["static"]`, or use **Dashboard → resource →
+   Credential Types → Send to Vercel** to backfill an unset resource with
+   `["static"]`. It shows the second snippet, with **Show secret** for
+   `TOP_SECRET`.
+4. Turn `marketplace-resource-token-mint-team` off for the team. The
+   `["static", "oidc"]` resources now show the second snippet, and the
+   `["oidc"]` ones show neither.
+
+Guides work the same way: add frameworks with the same title under **Guides**,
+each with its own **Show For**.
 
 ## Disabled Billing Plans
 
